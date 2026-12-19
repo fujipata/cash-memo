@@ -17,7 +17,7 @@
 <section class="summary" aria-live="polite"><span><svg><use href="#chart"/></svg>本日の合計</span><strong id="todayTotal">0円</strong><span id="todayCount" class="count">0件</span></section>
 <nav class="nav" aria-label="記録管理"><button id="historyTab" aria-selected="true">明細・集計</button><button id="exportTab" aria-selected="false">CSV・バックアップ</button></nav>
 <section id="historyPanel" class="panel secondary"><h2>明細・集計</h2><div class="filters"><input type="month" id="month" class="control" aria-label="集計月"><button id="allMonths" class="soft">全期間</button></div><p id="monthTotal" class="muted"></p><div id="records"></div></section>
-<section id="exportPanel" class="panel secondary" hidden><h2>暮らしの台帳へ出力</h2><div class="filters"><label for="from">開始日</label><input id="from" type="date" class="control" aria-label="CSV開始日"></div><div class="filters" style="margin-top:6px"><label for="to">終了日</label><input id="to" type="date" class="control" aria-label="CSV終了日"></div><p id="exportTotal" class="muted"></p><div class="tools"><button id="exportCsv" class="primary">CSVを書き出す（暮らしの台帳）</button><button id="copyRequest" class="soft">取込依頼文をコピー</button></div><p class="muted">日付を空欄にすると全期間を指定できます。出力したCSVをChatGPTに添付して「暮らしの台帳にアップロードして」と依頼してください。出力は台帳への登録ではありません。再出力でも固有IDは変わりません。台帳登録後の修正・削除は台帳側でも確認してください。</p><hr style="border:0;border-top:1px solid #e1e5e4"><h2>バックアップ</h2><div class="tools"><button id="backup" class="soft">バックアップを書き出す（JSON）</button><button id="restore" class="soft">バックアップから復元</button><input type="file" id="restoreFile" accept=".json,application/json" hidden></div><p class="muted">記録はこのブラウザ・端末に保存されます。端末間の自動同期はありません。ブラウザのデータ削除や機種変更に備え、定期的にバックアップしてください。復元は現在の記録を置き換えます。</p><p id="offlineState" class="muted" role="status"></p></section>
+<section id="exportPanel" class="panel secondary" hidden><h2>暮らしの台帳へ出力</h2><div class="filters"><label for="from">開始日</label><input id="from" type="date" class="control" aria-label="CSV開始日"></div><div class="filters" style="margin-top:6px"><label for="to">終了日</label><input id="to" type="date" class="control" aria-label="CSV終了日"></div><p id="exportTotal" class="muted"></p><div class="tools"><button id="prepareUpload" class="primary" type="button" disabled>アップロード準備 ChatGPT起動</button><button id="exportCsv" class="primary">CSVを書き出す（暮らしの台帳）</button><button id="copyRequest" class="soft">取込依頼文をコピー</button></div><p class="muted">準備ボタンはCSVと取込依頼文をコピーし、ChatGPTを開きます。入力欄に貼り付けて送信してください。日付を空欄にすると全期間を指定できます。出力・コピーだけでは台帳に登録されません。再出力でも固有IDは変わりません。台帳登録後の修正・削除は台帳側でも確認してください。</p><hr style="border:0;border-top:1px solid #e1e5e4"><h2>バックアップ</h2><div class="tools"><button id="backup" class="soft">バックアップを書き出す（JSON）</button><button id="restore" class="soft">バックアップから復元</button><input type="file" id="restoreFile" accept=".json,application/json" hidden></div><p class="muted">記録はこのブラウザ・端末に保存されます。端末間の自動同期はありません。ブラウザのデータ削除や機種変更に備え、定期的にバックアップしてください。復元は現在の記録を置き換えます。</p><p id="offlineState" class="muted" role="status"></p></section>
 </main><div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
 <dialog id="amountDialog"><form id="manualForm"><h2>金額を直接入力</h2><input id="manualValue" class="control" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="8" aria-label="支払金額（円）" autocomplete="off"><div class="direct-row"><button type="button" id="manualCancel" class="soft">取消</button><button type="submit" class="primary">確定</button></div></form></dialog>
 <script>
@@ -40,7 +40,7 @@ function reset(){editingId=null;editRevision=null;$('editing').hidden=true;$('re
 function startEdit(r){if(!storageOK)return;editingId=r.id;editRevision=r.revision;$('date').value=r.date;$('category').value=r.category;$('memo').value=r.memo;updateAmount(r.amount);$('editing').hidden=false;$('register').textContent='修正を保存';window.scrollTo({top:0,behavior:'smooth'})}
 function total(rows){return rows.reduce((s,r)=>s+r.amount,0)}
 function rangeRows(){const a=$('from').value,b=$('to').value;if(a&&b&&a>b)return null;return records.filter(r=>(!a||r.date>=a)&&(!b||r.date<=b)).sort((x,y)=>x.date.localeCompare(y.date)||x.createdAt.localeCompare(y.createdAt)||x.id.localeCompare(y.id))}
-function renderExport(){const rows=rangeRows();$('exportTotal').textContent=rows?`${rows.length}件・合計 ${fmt(total(rows))}`:'開始日と終了日の順序を確認してください';$('exportCsv').disabled=!storageOK||!rows||rows.length===0;$('backup').disabled=!storageOK}
+function renderExport(){const rows=rangeRows();$('exportTotal').textContent=rows?`${rows.length}件・合計 ${fmt(total(rows))}`:'開始日と終了日の順序を確認してください';$('exportCsv').disabled=!storageOK||!rows||rows.length===0;$('prepareUpload').disabled=$('exportCsv').disabled;$('backup').disabled=!storageOK}
 function render(){const d=today(), now=records.filter(r=>r.date===d);$('todayTotal').textContent=fmt(total(now));$('todayCount').textContent=now.length+'件';const month=$('month').value;const shown=records.filter(r=>!month||r.date.startsWith(month)).sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt.localeCompare(a.createdAt));$('monthTotal').textContent=`${month||'全期間'}：${shown.length}件・合計 ${fmt(total(shown))}`;const root=$('records');root.replaceChildren();if(!shown.length){const p=document.createElement('p');p.className='muted';p.textContent='記録はまだありません。';root.append(p)}for(const r of shown){const row=document.createElement('div');row.className='record';const detail=document.createElement('div');detail.className='detail';const name=document.createElement('strong');name.textContent=r.category;const sub=document.createElement('small');sub.textContent=r.date+(r.memo?'　'+r.memo:'');detail.append(name,sub);const price=document.createElement('span');price.className='price';price.textContent=fmt(r.amount);const edit=document.createElement('button');edit.type='button';edit.textContent='修正';edit.addEventListener('click',()=>startEdit(r));const del=document.createElement('button');del.type='button';del.className='del';del.textContent='削除';del.addEventListener('click',()=>{if(!confirm(`${r.date} ${r.category} ${fmt(r.amount)}を削除しますか？\n台帳へ反映済みの場合、台帳の明細は自動削除されません。`))return;if(persist(records.filter(x=>x.id!==r.id))){if(editingId===r.id)reset();toast('削除しました')}});row.append(detail,price,edit,del);root.append(row)}renderExport()}
 for(const [group,items] of Object.entries(groups)){const optgroup=document.createElement('optgroup');optgroup.label=group;for(const name of items){const opt=document.createElement('option');opt.value=name;opt.textContent=name;optgroup.append(opt)}$('category').append(optgroup)}
 $('date').value=today();$('month').value=today().slice(0,7);$('from').value=today().slice(0,7)+'-01';$('to').value=today();
@@ -59,6 +59,37 @@ function download(content,name,type){const blob=new Blob([content],{type});const
 async function output(content,name,type){const file=new File([content],name,{type});if(navigator.canShare&&navigator.canShare({files:[file]})&&navigator.share){try{await navigator.share({files:[file]});toast('共有画面を終了しました。保存先をご確認ください');return}catch(e){if(e.name==='AbortError')return}}download(content,name,type)}
 $('exportCsv').addEventListener('click',()=>{const rows=rangeRows();if(!rows||!rows.length)return;output(csv(rows),`cash-memo_${$('from').value||'all'}_${$('to').value||'all'}.csv`,'text/csv;charset=utf-8')});
 $('copyRequest').addEventListener('click',async()=>{const text='暮らしの台帳にアップロードして';try{await navigator.clipboard.writeText(text);toast('コピーしました')}catch(e){const ta=document.createElement('textarea');ta.value=text;ta.style.position='fixed';ta.style.opacity='0';document.body.append(ta);ta.select();const ok=document.execCommand('copy');ta.remove();toast(ok?'コピーしました':'コピーできませんでした',!ok)}});
+// Copy data locally; only the user sends it by pasting into ChatGPT.
+const CHATGPT_URL='https://chatgpt.com/';
+function uploadText(rows){return [
+  '暮らしの台帳にアップロードして。',
+  '以下は現金支出メモから出力したCSVテキストです。添付CSVと同様に取り込み、固有ID・明細版で既存明細を照合して重複登録を防いでください。支払方法は現金です。',
+  '対象：'+rows.length+'件・合計 '+fmt(total(rows)),
+  '--- CSV開始 ---',
+  csv(rows).replace(/^\uFEFF/,'').trimEnd(),
+  '--- CSV終了 ---'
+].join('\n')}
+async function copyUploadText(text){
+  try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(text);return true}}catch(e){}
+  // Fallback for browsers where Clipboard API is not available or permission is denied.
+  let ta;const focused=document.activeElement;
+  try{ta=document.createElement('textarea');ta.value=text;ta.readOnly=true;ta.style.cssText='position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;font-size:16px;';document.body.append(ta);ta.focus();ta.select();ta.setSelectionRange(0,text.length);return document.execCommand('copy')===true}catch(e){return false}finally{if(ta)ta.remove();if(focused&&typeof focused.focus==='function')focused.focus()}
+}
+function launchChatGPT(){
+  // Open a separate tab if allowed. If popup restrictions intervene, use this tab.
+  try{const next=window.open('about:blank','_blank');if(next){next.opener=null;next.location.replace(CHATGPT_URL);return}}catch(e){}
+  location.assign(CHATGPT_URL)
+}
+$('prepareUpload').addEventListener('click',async()=>{
+  const rows=rangeRows();if(!storageOK||!rows||!rows.length)return;
+  const btn=$('prepareUpload');if(btn.getAttribute('aria-busy')==='true')return;
+  btn.setAttribute('aria-busy','true');
+  try{if(!await copyUploadText(uploadText(rows))){toast('コピーできませんでした。CSVを書き出して添付してください',true);return}
+    toast('CSVと取込依頼文をコピーしました。ChatGPTに貼り付けて送信してください');
+    launchChatGPT()
+  }catch(e){toast('ChatGPTを開けませんでした。ChatGPTを開いて貼り付けてください',true)}
+  finally{btn.setAttribute('aria-busy','false')}
+});
 $('backup').addEventListener('click',()=>output(JSON.stringify({app:'cash-expense-memo',schema:1,exportedAt:new Date().toISOString(),records},null,2),`cash-memo_backup_${today()}.json`,'application/json'));
 $('restore').addEventListener('click',()=>$('restoreFile').click());$('restoreFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const data=JSON.parse(await f.text());if(data.app!=='cash-expense-memo'||data.schema!==1)throw Error('現金支出メモのバックアップではありません');const incoming=validateRecords(data.records);if(!confirm(`現在の${records.length}件をバックアップの${incoming.length}件で置き換えますか？\n先に現在のバックアップを保存することをおすすめします。`))return;if(!storageOK){toast('現在の保存領域に問題があります。元データ保護のため復元を停止しました',true);return}if(persist(incoming)){reset();toast('復元しました')}}catch(err){toast('復元できません：'+err.message,true)}});
 window.addEventListener('storage',e=>{if(e.key===KEY||e.key===null){try{records=read();render();toast('別の画面の変更を読み込みました')}catch(err){failStorage('保存データを読み込めません。登録を停止しました。')}}});let lastDay=today();document.addEventListener('visibilitychange',()=>{if(!document.hidden){const d=today();if(!editingId&&$('date').value===lastDay&&amount===0)$('date').value=d;lastDay=d;render()}});
